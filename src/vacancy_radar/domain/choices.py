@@ -55,9 +55,9 @@ def known_values[T: str](
     """The chosen values in the order of `allowed`; unknown ones are an error for `field`.
 
     Unknown values can only come from a tampered form, so they are refused
-    rather than dropped.
+    rather than dropped. An empty value chooses nothing (`?seniority=`).
     """
-    chosen = set(values)
+    chosen = set(values) - {""}
     unknown = sorted(chosen - set(allowed))
     if unknown:
         errors[field] = f"Unknown values: {', '.join(unknown)}."
@@ -85,8 +85,11 @@ def monthly_usd(raw: str, field: str, errors: dict[str, str]) -> int | None:
 
 
 def known_skills(values: Iterable[str], errors: dict[str, str]) -> tuple[str, ...]:
-    """The chosen skill slugs in dictionary order, at most `MAX_SKILLS` (field `skills`)."""
-    chosen = set(values)
+    """The chosen skill slugs in dictionary order, at most `MAX_SKILLS` (field `skills`).
+
+    An empty value chooses nothing (`?skills=`).
+    """
+    chosen = set(values) - {""}
     unknown = sorted(chosen - SKILLS_BY_SLUG.keys())
     skills = tuple(sorted(chosen & SKILLS_BY_SLUG.keys(), key=_SKILL_ORDER.__getitem__))
     if unknown:

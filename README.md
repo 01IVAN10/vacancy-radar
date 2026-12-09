@@ -137,6 +137,8 @@ uv run alembic upgrade head      # create or update the database schema
 | Run the API with reload | `uv run uvicorn vacancy_radar.api.app:app --reload` |
 | Tests | `uv run pytest` |
 | Tests with coverage | `uv run pytest --cov` |
+| Mutation testing of `domain/` | `uv run mutmut run`, then `uv run mutmut results` |
+| Longer property-based search | `HYPOTHESIS_PROFILE=thorough uv run pytest tests/domain/test_properties.py` |
 | Lint and format check | `uv run ruff check . && uv run ruff format --check .` |
 | Type check | `uv run mypy` |
 | All pre-commit hooks | `uv run pre-commit run --all-files` |

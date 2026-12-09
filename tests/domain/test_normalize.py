@@ -1,6 +1,7 @@
 """Normalization of whole feed items, end to end on the saved fixtures."""
 
 import hashlib
+import time
 from datetime import UTC, date, datetime, timedelta, timezone
 from importlib.resources import files
 
@@ -154,3 +155,22 @@ def test_parser_changes_come_with_a_new_normalizer_version() -> None:
     docstring), keep the version. Either way, pin the new fingerprint below.
     """
     assert (NORMALIZER_VERSION, parsers_fingerprint()) == PINNED_PARSERS
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_a_djinni_category_must_come_in_a_list() -> None:
+    assert normalize("djinni", {"title": "Dev", "categories": "Python"}).category is None
+
+
+def test_kyiv_date_does_not_depend_on_the_machine_time_zone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    try:
+        assert kyiv_date(datetime(2026, 11, 5, 22, 30, tzinfo=UTC)) == date(2026, 11, 6)
+    finally:
+        monkeypatch.undo()
+        time.tzset()

@@ -81,7 +81,10 @@ def test_a_duplicate_of_a_matched_vacancy_queues_nothing(committed_database: Eng
         session.commit()
     match_task.apply()
     with Session(committed_database) as session:
-        add_vacancy(session, source="dou", company="Acme", description=JOB_TEXT)
+        # Seen now, as the first one an hour ago. The factory's default is a
+        # fixed date, which falls outside the dedup window of a real clock
+        # once a month has passed, and the test began to fail on its own.
+        add_vacancy(session, source="dou", company="Acme", description=JOB_TEXT, first_seen_at=now)
         session.commit()
 
     result = match_task.apply().result

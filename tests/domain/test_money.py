@@ -81,3 +81,11 @@ def test_usd_range_from_stored(
     min_usd: int | None, max_usd: int | None, expected: UsdRange | None
 ) -> None:
     assert UsdRange.from_stored(min_usd, max_usd) == expected
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_a_usd_range_needs_a_bound() -> None:
+    with pytest.raises(ValueError, match=r"^a salary range needs at least one bound$"):
+        UsdRange(None, None)

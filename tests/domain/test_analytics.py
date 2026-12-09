@@ -131,3 +131,28 @@ def test_every_invalid_choice_is_reported_at_once() -> None:
         build_analytics_query(AnalyticsForm(month="x", level="y"))
 
     assert set(error.value.errors) == {"month", "level"}
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+@pytest.mark.parametrize("month", ["2000-01", "2026-01", "2026-12"])
+def test_the_first_and_last_months_are_accepted(month: str) -> None:
+    query = build_analytics_query(AnalyticsForm(month=month))
+
+    assert query.month is not None
+    assert month_param(query.month) == month
+
+
+@pytest.mark.parametrize("month", ["1999-12", "2026-00", "2026-13"])
+def test_months_outside_the_range_are_refused(month: str) -> None:
+    with pytest.raises(InvalidAnalyticsError) as caught:
+        build_analytics_query(AnalyticsForm(month=month))
+
+    assert caught.value.errors == {"month": "Choose a month such as 2026-11."}
+
+
+def test_a_month_that_starts_on_the_first_day_of_data_is_whole() -> None:
+    coverage = Coverage(date(2026, 11, 1), date(2026, 12, 5))
+
+    assert coverage.month_is_partial(date(2026, 11, 1)) is False

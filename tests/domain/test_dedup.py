@@ -445,3 +445,45 @@ def test_real_pairs_cover_every_outcome_seen_in_the_data() -> None:
         "company",
         "text",
     }
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_texts_of_exactly_the_minimum_length_are_compared() -> None:
+    minimal = frozenset(range(MIN_SHINGLES))
+
+    assert text_similarity(minimal, minimal) == 1.0
+    assert text_containment(minimal, minimal) == 1.0
+
+
+def test_one_short_text_is_enough_to_compare_nothing() -> None:
+    short = frozenset(range(MIN_SHINGLES - 1))
+
+    assert text_similarity(TEXT, short) == text_similarity(short, TEXT) == 0.0
+    assert text_containment(TEXT, short) == 0.0
+
+
+def test_a_similarity_equal_to_the_threshold_is_enough() -> None:
+    # 85 shared of 100 shingles: exactly TEXT_THRESHOLD.
+    assert same_job(facts(), facts(shingles=frozenset(range(85)))) == Same(0.85, "jaccard")
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        pytest.param(Salary(2000, 3000, "USD"), Salary(3000, 4000, "USD"), id="ranges-touch"),
+        pytest.param(Salary(None, 3000, "USD"), Salary(2000, 2500, "USD"), id="up-to-and-range"),
+    ],
+)
+def test_salaries_that_touch_or_have_an_open_bound_agree(first: Salary, second: Salary) -> None:
+    assert isinstance(same_job(facts(salary=first), facts(salary=second)), Same)
+
+
+def test_an_empty_cluster_does_not_end_the_search() -> None:
+    assert pick_cluster(facts(), {1: [], 2: [facts()]}) == 2
+
+
+def test_every_run_of_four_words_is_a_shingle() -> None:
+    assert shingles("alpha beta gamma delta") <= shingles("zero alpha beta gamma delta")
+    assert shingles("alpha beta gamma delta") <= shingles("alpha beta gamma delta epsilon")

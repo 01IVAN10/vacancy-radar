@@ -31,12 +31,15 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "celery-types>=0.26.0",
+    "hypothesis>=6.170.35",
+    "mutmut>=3.10.0",
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "respx>=0.23.1",
     "ruff>=0.17.3",
+    "schemathesis>=4.35.2",
 ]
 
 [tool.ruff]
@@ -124,3 +127,16 @@ concurrency = ["thread", "greenlet"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+
+# Mutation testing of the pure domain core (docs/testing.md). The fingerprint
+# test fails on any edit to a parser file, so it would "kill" every mutant there.
+[tool.mutmut]
+source_paths = ["src/vacancy_radar/domain/"]
+pytest_add_cli_args_test_selection = ["tests/domain/"]
+pytest_add_cli_args = [
+    "-p",
+    "no:cacheprovider",
+    "--deselect",
+    "tests/domain/test_normalize.py::test_parser_changes_come_with_a_new_normalizer_version",
+]
+also_copy = ["src/vacancy_radar/"]

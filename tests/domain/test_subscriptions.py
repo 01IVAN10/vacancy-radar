@@ -261,3 +261,44 @@ def test_from_stored_without_salary() -> None:
     stored = STORED | {"min_salary_usd": None, "include_unsalaried": None}
 
     assert SubscriptionFilter.from_stored(**stored).salary is None
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_form_of_a_filter_keeps_levels_and_work_formats() -> None:
+    draft = build(seniority=frozenset({"senior"}), work_formats=frozenset({"remote"}))
+
+    form = SubscriptionForm.of(draft.name, draft.filter)
+
+    assert (form.seniority, form.work_formats) == (frozenset({"senior"}), frozenset({"remote"}))
+
+
+def test_errors_explain_each_field() -> None:
+    assert errors_of(
+        name=" ",
+        skills=frozenset({"no-such-skill", "another-one"}),
+        skills_match="?",
+        seniority=frozenset({"guru", "ninja"}),
+        min_salary_usd="a lot",
+    ) == {
+        "name": "Give the subscription a name.",
+        "skills": "Unknown skills: another-one, no-such-skill.",
+        "skills_match": "Choose whether any or all of the skills must match.",
+        "seniority": "Unknown values: guru, ninja.",
+        "min_salary_usd": "Enter a whole number of dollars, such as 3000.",
+    }
+
+
+def test_a_stored_salary_floor_needs_both_parts() -> None:
+    with pytest.raises(
+        ValueError, match=r"^a stored salary floor needs both its amount and its choice$"
+    ):
+        SubscriptionFilter.from_stored(
+            skills=("python",),
+            skills_match="any",
+            seniority=(),
+            work_formats=(),
+            min_salary_usd=3000,
+            include_unsalaried=None,
+        )

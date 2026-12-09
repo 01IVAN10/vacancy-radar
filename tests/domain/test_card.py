@@ -71,3 +71,12 @@ def test_place_is_the_company_then_the_cities(
     company: str | None, cities: list[str], shown: str
 ) -> None:
     assert place(company, cities) == shown
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_an_unknown_currency_and_period_are_shown_as_stored() -> None:
+    card = replace(CARD, salary_currency="GBP", salary_period="week")
+
+    assert format_salary(card) == "GBP 4000-5500 week"

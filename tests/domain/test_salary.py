@@ -361,3 +361,77 @@ def test_a_stored_salary_comes_back_typed() -> None:
 def test_a_stored_salary_refuses_values_the_database_keeps_out(currency: str, period: str) -> None:
     with pytest.raises(ValueError, match="is not one of"):
         Salary.from_stored(1000, 2000, currency, period)
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            "2,5 тисячі доларів", Salary(2500, 2500, "USD"), id="decimal-comma-thousand-word"
+        ),
+        pytest.param(
+            "від $20/hour", Salary(20, None, "USD", "hour"), id="open-range-keeps-its-period"
+        ),
+        pytest.param(
+            "$1000–2000/year", Salary(1000, 2000, "USD", "year"), id="range-keeps-its-period"
+        ),
+        pytest.param("$2000–2000", Salary(2000, 2000, "USD"), id="equal-bounds"),
+        pytest.param("$5–5K", Salary(5000, 5000, "USD"), id="equal-numbers-share-the-multiplier"),
+        pytest.param(
+            "$800–1.2k", Salary(800, 1200, "USD"), id="low-above-high-keeps-its-own-scale"
+        ),
+        pytest.param(
+            "$1k–2m", Salary(1000, 2_000_000, "USD"), id="each-bound-keeps-its-multiplier"
+        ),
+    ],
+)
+def test_parse_salary_phrase_edge_cases(text: str, expected: Salary) -> None:
+    assert parse_salary_phrase(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # The lowest and highest plausible monthly amounts are still salaries.
+        pytest.param("Зарплата $100", Salary(100, 100, "USD"), id="lowest-plausible"),
+        pytest.param("Зарплата $30000", Salary(30000, 30000, "USD"), id="highest-plausible"),
+        pytest.param("Зарплата $20000", Salary(20000, 20000, "USD"), id="monthly-is-not-scaled"),
+        pytest.param("Зарплата $99", None, id="below-plausible"),
+        pytest.param("Зарплата $30001", None, id="above-plausible"),
+        # A yearly amount is checked as a twelfth of it.
+        pytest.param(
+            "Salary: $1,200 per year", Salary(1200, 1200, "USD", "year"), id="yearly-at-the-floor"
+        ),
+        pytest.param(
+            "Salary: $300,000 per year",
+            Salary(300_000, 300_000, "USD", "year"),
+            id="yearly-near-the-ceiling",
+        ),
+        # A daily amount is skipped, and the search goes on to the next amount.
+        pytest.param(
+            "$100/day for travel, $3000/month",
+            Salary(3000, 3000, "USD"),
+            id="skips-a-daily-amount",
+        ),
+    ],
+)
+def test_find_salary_edge_cases(text: str, expected: Salary | None) -> None:
+    assert find_salary(text) == expected
+
+
+def test_salary_from_stored_row() -> None:
+    assert Salary.from_stored(100, 200, "USD", "month") == Salary(100, 200, "USD")
+    assert Salary.from_stored(100, 200, None, "month") is None
+    assert Salary.from_stored(100, 200, "USD", None) is None
+
+
+def test_salary_errors_say_what_is_wrong() -> None:
+    with pytest.raises(ValueError, match=r"^a salary needs at least one bound$"):
+        Salary(None, None, "USD")
+
+
+def test_billions_in_any_form_are_recognized() -> None:
+    assert parse_salary_phrase("$3 мільярди") == Salary(3_000_000_000, 3_000_000_000, "USD")

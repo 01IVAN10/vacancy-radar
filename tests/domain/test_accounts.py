@@ -67,3 +67,18 @@ def test_rejects_passwords_too_short_or_too_long(password: str, message: str) ->
 
     assert error is not None
     assert message in error
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_email_error_messages_and_limits() -> None:
+    longest = "a" * (MAX_EMAIL_LENGTH - len("@example.com")) + "@example.com"
+
+    assert email_error("") == "Enter your email."
+    assert email_error(longest) is None
+    assert email_error("a" + longest) is not None
+
+
+def test_the_domain_is_what_follows_the_last_at() -> None:
+    assert email_error("user@example.com@localhost") is not None
