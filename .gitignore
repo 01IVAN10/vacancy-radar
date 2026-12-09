@@ -27,3 +27,6 @@ htmlcov/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+mutants/
+.hypothesis/
+.schemathesis/

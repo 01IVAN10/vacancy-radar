@@ -1,3 +1,5 @@
+import pytest
+
 from vacancy_radar.domain.snippet import (
     EXCERPT_LENGTH,
     HIGHLIGHT_START,
@@ -47,3 +49,29 @@ def test_excerpt_cuts_a_long_text_at_a_word() -> None:
 
 def test_excerpt_cuts_one_endless_word() -> None:
     assert excerpt("x" * 50, limit=10) == "x" * 9 + "…"
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_text_exactly_at_the_limit_is_kept_whole() -> None:
+    assert excerpt("aaaa bbbb cccc", limit=14) == "aaaa bbbb cccc"
+
+
+def test_excerpt_cuts_at_the_last_space() -> None:
+    assert excerpt("aaa bbb ccc ddd", limit=12) == "aaa bbb…"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(" " + "a" * 20, " aaaaaaaa…", id="space-only-at-the-start"),
+        pytest.param("a " + "b" * 20, "a…", id="space-after-one-letter"),
+    ],
+)
+def test_excerpt_near_the_start(text: str, expected: str) -> None:
+    assert excerpt(text, limit=10) == expected
+
+
+def test_excerpt_trims_only_punctuation_at_the_cut() -> None:
+    assert excerpt("SPACEX ROCKET", limit=8) == "SPACEX…"

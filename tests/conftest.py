@@ -8,6 +8,7 @@ import redis
 from alembic import command
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from hypothesis import settings
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from sqlalchemy import Engine, NullPool
@@ -50,6 +51,12 @@ os.environ.setdefault("SECRET_KEY", TEST_SECRET_KEY)
 # no test may reach it.
 os.environ.setdefault("TELEGRAM_BOT_USERNAME", TEST_BOT_USERNAME)
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "")
+
+# Property-based tests (tests/domain/test_properties.py): the default profile
+# keeps CI fast and repeatable; HYPOTHESIS_PROFILE=thorough searches far longer.
+settings.register_profile("default", deadline=None, derandomize=True)
+settings.register_profile("thorough", deadline=None, max_examples=5000)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 
 @pytest.fixture

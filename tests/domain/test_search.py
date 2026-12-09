@@ -168,3 +168,40 @@ def test_sort(q: str, sort: str, expected: str) -> None:
 )
 def test_a_word_with_a_slash_becomes_a_phrase(typed: str, sent: str) -> None:
     assert phrase_slashed_words(typed) == sent
+
+
+# --- found by mutation testing (mutmut): boundaries and branches no test pinned ---
+
+
+def test_errors_explain_each_field() -> None:
+    with pytest.raises(InvalidSearchError) as caught:
+        build(q="x" * (MAX_QUERY_LENGTH + 1), period="2", sort="?", page="0")
+
+    assert caught.value.errors == {
+        "q": f"Use at most {MAX_QUERY_LENGTH} characters.",
+        "period": "Choose one of the offered periods.",
+        "sort": "Sort by relevance or by date.",
+        "page": f"Pages go from 1 to {MAX_PAGE}.",
+    }
+    assert str(caught.value) == "; ".join(f"{k}: {v}" for k, v in caught.value.errors.items())
+
+
+def test_the_last_page_is_allowed() -> None:
+    assert build(page=str(MAX_PAGE)).page == MAX_PAGE
+
+
+def test_a_page_with_more_than_three_digits_is_refused() -> None:
+    assert errors_of(page="0050").keys() == {"page"}
+
+
+def test_every_part_outside_quotes_gets_its_phrases() -> None:
+    typed = 'ci/cd "python" c/c++ "go" a/b'
+
+    assert phrase_slashed_words(typed) == '"ci/cd" "python" "c/c++" "go" "a/b"'
+
+
+def test_empty_values_choose_nothing() -> None:
+    # Found by contract testing: `?skills=` used to fail with "Unknown skills: ."
+    empty = frozenset({""})
+
+    assert build(skills=empty, seniority=empty, work_formats=empty, sources=empty) == build()

@@ -1,0 +1,52 @@
+# Mutation testing of the domain core (docs/testing.md).
+#
+# Too slow for every pull request (about two minutes of mutants on top of the
+# suite), so it runs weekly and on demand. The run fails when the mutation
+# score of domain/ drops below the floor, and the survivors are uploaded so
+# they can be read without running mutmut locally.
+
+name: Mutation
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutmut:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run mutmut run --max-children 4
+      - name: Survivors
+        run: |
+          uv run mutmut results | tee mutmut-results.txt
+          uv run mutmut export-cicd-stats
+      # Killed and timed-out mutants over every mutant a test reaches. The
+      # ~26 mutants mutmut reports as "no tests" run at import time, before
+      # it can tell which test reached them.
+      - name: Mutation score ≥ 95%
+        run: |
+          uv run python - <<'PY'
+          import json, pathlib
+          stats = json.loads(pathlib.Path("mutants/mutmut-cicd-stats.json").read_text())
+          reached = stats["total"] - stats["no_tests"]
+          score = (stats["killed"] + stats["timeout"]) / reached
+          print(f"mutation score {score:.1%} ({stats})")
+          raise SystemExit(score < 0.95)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutmut-results
+          path: mutmut-results.txt
